@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linehaul Fleet — Weekly Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f3f4f9;
+  --sidebar:#171224;
+  --sidebar-alt:#1e1830;
+  --sidebar-line:#2c2540;
+  --sidebar-text:#a9a3bd;
+  --sidebar-text-dim:#726c8a;
+  --card:#ffffff;
+  --border:#e7e8f1;
+  --text:#181722;
+  --text-dim:#6b6d80;
+  --text-faint:#9698a8;
+  --violet:#6a4cf0;
+  --violet-soft:#efeafd;
+  --violet-dim:#a996f7;
+  --orange:#f2994a;
+  --orange-soft:#fdf1e6;
+  --blue:#3f8ef0;
+  --blue-soft:#e9f2fe;
+  --pink:#ef5b8c;
+  --pink-soft:#fdeaf1;
+  --green:#22b573;
+  --green-soft:#e6f8f0;
+  --red:#e5586a;
+  --radius:16px;
+  --radius-sm:10px;
+  --body:'Inter',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --shadow:0 1px 2px rgba(23,18,36,.04), 0 8px 24px rgba(23,18,36,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--body);
+  line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+  font-size:14px;
+}
+a{color:inherit;text-decoration:none;}
+
+/* ================= LAYOUT ================= */
+.app{display:flex;min-height:100vh;}
+
+/* ---------- Sidebar ---------- */
+.sidebar{
+  width:236px;flex:none;background:var(--sidebar);color:var(--sidebar-text);
+  display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+  border-right:1px solid var(--sidebar-line);z-index:100;
+}
+.sidebar-scroll{flex:1;overflow-y:auto;padding:22px 16px 10px;}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 22px;}
+.brand-mark{
+  width:34px;height:34px;border-radius:9px;flex:none;
+  background:linear-gradient(135deg,var(--violet),var(--pink));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-weight:700;font-size:15px;color:#fff;
+}
+.brand-name{font-size:13px;font-weight:700;color:#fff;letter-spacing:.06em;line-height:1.2;text-transform:uppercase;}
+.brand-sub{font-size:10px;color:var(--sidebar-text-dim);letter-spacing:.14em;text-transform:uppercase;margin-top:1px;}
+
+.nav-group-label{
+  font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--sidebar-text-dim);
+  padding:14px 10px 6px;
+}
+.nav-link{
+  display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:9px;
+  font-size:13.5px;font-weight:500;color:var(--sidebar-text);cursor:pointer;
+  transition:background .12s, color .12s;
+}
+.nav-link .ic{
+  width:17px;height:17px;flex:none;display:flex;align-items:center;justify-content:center;opacity:.85;
+}
+.nav-link:hover{background:var(--sidebar-alt);color:#fff;}
+.nav-link.active{
+  background:linear-gradient(90deg, var(--violet), #8a6ff2);
+  color:#fff;box-shadow:0 4px 14px rgba(106,76,240,.35);
+}
+.nav-link.active .ic{opacity:1;}
+
+.sidebar-foot{
+  border-top:1px solid var(--sidebar-line);padding:18px 16px 20px;
+}
+.health-card{
+  background:var(--sidebar-alt);border:1px solid var(--sidebar-line);border-radius:14px;
+  padding:16px 14px;text-align:center;
+}
+.health-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--sidebar-text-dim);margin-bottom:10px;}
+.gauge-wrap{position:relative;width:96px;height:96px;margin:0 auto 8px;}
+.gauge-wrap svg{transform:rotate(-90deg);}
+.gauge-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.gauge-num b{font-size:22px;color:#fff;font-family:var(--mono);}
+.gauge-num span{font-size:9.5px;color:var(--sidebar-text-dim);}
+.health-status{font-size:13px;font-weight:700;color:var(--green);margin-top:2px;}
+.health-foot{font-size:10px;color:var(--sidebar-text-dim);margin-top:8px;line-height:1.4;}
+
+/* ---------- Main ---------- */
+.main{flex:1;min-width:0;}
+.topbar{
+  position:sticky;top:0;z-index:60;background:rgba(243,244,249,.85);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--border);padding:20px 32px;
+}
+.topbar-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;}
+.topbar h1{font-size:23px;font-weight:800;letter-spacing:-.01em;}
+.topbar p{color:var(--text-dim);font-size:13px;margin-top:3px;}
+.topbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.pill{
+  display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--border);
+  border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:600;color:var(--text-dim);
+  box-shadow:var(--shadow);white-space:nowrap;
+}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--text-faint);}
+.pill.live .dot{background:var(--green);box-shadow:0 0 0 3px var(--green-soft);}
+.pill.dropdown{cursor:default;color:var(--text);}
+.pill.dropdown .chev{color:var(--text-faint);font-size:10px;margin-left:2px;}
+.compare-note{font-size:11px;color:var(--text-faint);text-align:right;margin-top:4px;}
+
+.content{padding:26px 32px 60px;}
+.section-title{font-size:15px;font-weight:700;margin-bottom:2px;}
+.section-sub{font-size:12px;color:var(--text-faint);margin-bottom:14px;}
+
+/* ---------- KPI cards ---------- */
+.kpi-grid{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:28px;
+}
+.kpi-card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 16px 14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;min-height:150px;
+}
+.kpi-card.placeholder{
+  background:repeating-linear-gradient(135deg, #fafafd, #fafafd 8px, #f4f4fa 8px, #f4f4fa 16px);
+  border:1.5px dashed #d6d3e6;
+}
+.kpi-top{display:flex;align-items:center;gap:9px;}
+.kpi-icon{
+  width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.kpi-icon svg{width:16px;height:16px;}
+.kpi-name{font-size:12px;font-weight:600;color:var(--text-dim);}
+.kpi-value{font-size:22px;font-weight:800;letter-spacing:-.01em;}
+.kpi-caption{font-size:10.5px;color:var(--text-faint);margin-top:-4px;}
+.kpi-badge{
+  display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:2px 0;width:fit-content;
+}
+.kpi-badge.up{color:var(--green);}
+.kpi-badge.down{color:var(--red);}
+.kpi-badge.flat{color:var(--text-faint);}
+.spark{width:100%;height:34px;margin-top:auto;}
+.na-tag{
+  font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#a08fe0;
+  background:var(--violet-soft);border-radius:6px;padding:3px 7px;width:fit-content;
+}
+
+/* icon color variants */
+.ic-violet{background:var(--violet-soft);color:var(--violet);}
+.ic-orange{background:var(--orange-soft);color:var(--orange);}
+.ic-blue{background:var(--blue-soft);color:var(--blue);}
+.ic-pink{background:var(--pink-soft);color:var(--pink);}
+.ic-green{background:var(--green-soft);color:var(--green);}
+
+/* ---------- generic panel ---------- */
+.panel{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px 18px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;
+}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:8px;}
+.panel-title{font-size:13.5px;font-weight:700;}
+.panel-subtitle{font-size:10.5px;color:var(--text-faint);margin-top:1px;}
+.panel-tag{
+  font-size:10.5px;font-weight:600;color:var(--text-dim);background:#f4f4fa;border:1px solid var(--border);
+  border-radius:999px;padding:4px 10px;white-space:nowrap;
+}
+
+.row-1{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:14px;margin-bottom:14px;align-items:stretch;}
+.row-2{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:14px;margin-bottom:6px;align-items:stretch;}
+
+.chart-box{position:relative;flex:1;min-height:190px;}
+
+.legend-list{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:11.5px;}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex:none;}
+.legend-label{flex:1;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.legend-val{font-weight:700;color:var(--text);white-space:nowrap;}
+.legend-pct{font-size:10.5px;color:var(--text-faint);width:34px;text-align:right;}
+
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+.donut-center b{font-size:16px;}
+.donut-center span{font-size:9.5px;color:var(--text-faint);}
+
+.foot-stat{
+  display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);
+  margin-top:12px;padding-top:10px;font-size:11.5px;color:var(--text-dim);
+}
+.foot-stat b{color:var(--text);}
+.foot-stat .up{color:var(--green);font-weight:700;}
+.foot-stat .down{color:var(--red);font-weight:700;}
+
+/* financial summary list */
+.fin-list{display:flex;flex-direction:column;gap:0;margin-top:2px;}
+.fin-row{
+  display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f6;
+  font-size:12px;
+}
+.fin-row:last-child{border-bottom:none;}
+.fin-row .lbl{color:var(--text-dim);}
+.fin-row .val-wrap{display:flex;align-items:center;gap:6px;}
+.fin-row .val{font-weight:700;font-family:var(--mono);}
+.fin-row .delta{font-size:10px;font-weight:700;}
+.fin-row.section-break{padding-top:14px;margin-top:4px;border-top:1px dashed var(--border);border-bottom:1px solid #f0f0f6;}
+
+/* operational efficiency bars */
+.eff-item{margin-bottom:13px;}
+.eff-item:last-child{margin-bottom:0;}
+.eff-top{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:5px;}
+.eff-top .lbl{color:var(--text-dim);}
+.eff-top .val{font-weight:700;}
+.eff-bar{height:6px;background:#eef0f6;border-radius:4px;overflow:hidden;}
+.eff-bar > div{height:100%;border-radius:4px;}
+.eff-score{
+  margin-top:14px;padding-top:14px;border-top:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.eff-score-badge{
+  width:42px;height:42px;border-radius:10px;background:var(--violet-soft);color:var(--violet);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none;font-family:var(--mono);
+}
+.eff-score-text b{font-size:12px;display:block;}
+.eff-score-text span{font-size:10px;color:var(--text-faint);}
+
+/* highlights / outlook */
+.hi-card{
+  border-radius:var(--radius);padding:16px 16px 14px;box-shadow:var(--shadow);border:1px solid var(--border);
+}
+.hi-card.highlights{background:linear-gradient(155deg,#efeafd,#f7f5ff);border-color:#e3daf9;margin-bottom:14px;}
+.hi-card.outlook{background:linear-gradient(155deg,#fdeef2,#fff7f9);border-color:#f6dce3;}
+.hi-title{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;margin-bottom:10px;}
+.hi-title .dot-ic{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex:none;}
+.hi-list{display:flex;flex-direction:column;gap:9px;}
+.hi-list li{list-style:none;font-size:11.5px;color:var(--text-dim);line-height:1.5;padding-left:14px;position:relative;}
+.hi-list li::before{content:"";position:absolute;left:0;top:6px;width:5px;height:5px;border-radius:50%;background:var(--violet);}
+.outlook p{font-size:11.5px;color:var(--text-dim);line-height:1.6;}
+
+.footnote{
+  text-align:center;font-size:11px;color:var(--text-faint);margin-top:26px;padding-top:16px;border-top:1px solid var(--border);
+}
+.footnote a{color:var(--violet);font-weight:600;}
+
+/* responsiveness */
+@media (max-width:1180px){
+  .kpi-grid{grid-template-columns:repeat(3,1fr);}
+  .row-1{grid-template-columns:1fr 1fr;}
+  .row-2{grid-template-columns:1fr 1fr;}
+}
+@media (max-width:860px){
+  .sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 0 100vmax rgba(0,0,0,0);}
+  .sidebar.open{transform:translateX(0);box-shadow:20px 0 60px rgba(0,0,0,.35);}
+  .menu-btn{display:flex;}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);}
+  .row-1{grid-template-columns:1fr;}
+  .row-2{grid-template-columns:1fr;}
+  .topbar,.content{padding-left:18px;padding-right:18px;}
+}
+@media (max-width:480px){
+  .kpi-grid{grid-template-columns:1fr 1fr;}
+  .topbar h1{font-size:19px;}
+}
+.menu-btn{
+  display:none;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;
+  background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);margin-right:8px;flex:none;cursor:pointer;
+}
+.menu-btn svg{width:16px;height:16px;}
+.sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(15,12,24,.4);z-index:90;}
+.sidebar-backdrop.show{display:block;}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="sidebar-backdrop" id="backdrop" onclick="closeSidebar()"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-scroll">
+      <div class="brand">
+        <div class="brand-mark">LF</div>
+        <div>
+          <div class="brand-name">Linehaul Fleet</div>
+          <div class="brand-sub">Ops &amp; Settlement</div>
+        </div>
+      </div>
+
+      <div class="nav-group-label">Dashboards</div>
+      <a class="nav-link" href="#top"><span class="ic">◇</span>Overview</a>
+      <a class="nav-link active" href="#top"><span class="ic">▣</span>Weekly</a>
+      <a class="nav-link" href="#trend"><span class="ic">▤</span>Trend &amp; Composition</a>
+      <a class="nav-link" href="#operations"><span class="ic">◈</span>Fleet &amp; Ops</a>
+
+      <div class="nav-group-label">Data</div>
+      <a class="nav-link" href="#highlights"><span class="ic">✦</span>Highlights</a>
+      <a class="nav-link" href="#notes"><span class="ic">▧</span>Data Notes</a>
+    </div>
+    <div class="sidebar-foot">
+      <div class="health-card">
+        <div class="health-label">Fleet Health Score</div>
+        <div class="gauge-wrap">
+          <svg width="96" height="96" viewBox="0 0 96 96">
+            <circle cx="48" cy="48" r="40" fill="none" stroke="#2c2540" stroke-width="9"/>
+            <circle id="gaugeArc" cx="48" cy="48" r="40" fill="none" stroke="url(#gaugeGrad)" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"/>
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#6a4cf0"/>
+                <stop offset="100%" stop-color="#ef5b8c"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="gauge-num"><b id="gaugeNum">--</b><span>/100</span></div>
+        </div>
+        <div class="health-status" id="healthStatus">—</div>
+        <div class="health-foot">Composite of net margin &amp; fleet utilization — an illustrative score, not an audited KPI.</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar" id="top">
+      <div class="topbar-row">
+        <div style="display:flex;align-items:flex-start;">
+          <div class="menu-btn" id="menuBtn" onclick="openSidebar()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </div>
+          <div>
+            <h1>Weekly Dashboard</h1>
+            <p>Settlement &amp; operational overview — Apr 4–10, 2026</p>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div class="topbar-actions">
+            <div class="pill live"><span class="dot"></span>Settlement Finalized</div>
+            <div class="pill dropdown">Apr 4 – Apr 10, 2026 <span class="chev">▾</span></div>
+          </div>
+          <div class="compare-note">Compared to prior 3-day period (Apr 4–6) where noted</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- ============ KPI ROW ============ -->
+      <section class="kpi-grid" id="kpiGrid"></section>
+
+      <!-- ============ ROW 1 : trend / composition / expense / financial summary ============ -->
+      <div class="row-1" id="trend">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Revenue &amp; Miles Trend</div>
+              <div class="panel-subtitle">Daily gross revenue vs. miles run</div>
+            </div>
+            <div class="panel-tag">7 Days</div>
+          </div>
+          <div class="chart-box"><canvas id="trendChart"></canvas></div>
+          <div class="foot-stat"><span>7-day gross total</span><b>$182,685.41</b></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Revenue Composition</div>
+              <div class="panel-subtitle">By lane (top 6 + other)</div>
+            </div>
+          </div>
+          <div class="chart-box" style="min-height:150px;">
+            <canvas id="laneDonut"></canvas>
+            <div class="donut-center"><b>$182.7K</b><span>Total</span></div>
+          </div>
+          <div class="legend-list" id="laneLegend"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Chargeback Breakdown</div>
+              <div class="panel-subtitle">Fuel + repairs (per settlement)</div>
+            </div>
+          </div>
+          <div class="chart-box" style="min-height:150px;">
+            <canvas id="expenseDonut"></canvas>
+            <div class="donut-center"><b>$48.9K</b><span>Total</span></div>
+          </div>
+          <div class="legend-list" id="expenseLegend"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Financial Summary</div>
+              <div class="panel-subtitle">Apr 4–10, 2026</div>
+            </div>
+          </div>
+          <div class="fin-list" id="finList"></div>
+        </div>
+      </div>
+
+      <!-- ============ ROW 2 : waterfall / fleet / efficiency / highlights ============ -->
+      <div class="row-2" id="operations">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Gross-to-Net Waterfall</div>
+              <div class="panel-subtitle">How gross revenue becomes net settlement</div>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="waterfallChart"></canvas></div>
+          <div class="foot-stat"><span>Net margin</span><b>73.24%</b></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Fleet Overview</div>
+              <div class="panel-subtitle">Apr 2026 settlement</div>
+            </div>
+          </div>
+          <div class="chart-box" style="min-height:150px;">
+            <canvas id="fleetDonut"></canvas>
+            <div class="donut-center"><b id="fleetTotalTxt">39</b><span>Total Trucks</span></div>
+          </div>
+          <div class="legend-list" id="fleetLegend"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+            <div>
+              <div style="font-size:9.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;">Avg Miles / Truck</div>
+              <div style="font-size:13px;font-weight:700;">2,096</div>
+            </div>
+            <div>
+              <div style="font-size:9.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;">Fleet MPG</div>
+              <div style="font-size:13px;font-weight:700;">7.28</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Operational Efficiency</div>
+              <div class="panel-subtitle">Apr 4–10, 2026</div>
+            </div>
+          </div>
+          <div id="effList"></div>
+        </div>
+
+        <div>
+          <div class="hi-card highlights" id="highlights">
+            <div class="hi-title"><span class="dot-ic" style="background:#fff;color:var(--violet);">✦</span>Key Highlights</div>
+            <ul class="hi-list" id="hiList"></ul>
+          </div>
+          <div class="hi-card outlook">
+            <div class="hi-title"><span class="dot-ic" style="background:#fff;color:var(--pink);">➤</span>Outlook</div>
+            <p id="outlookText"></p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footnote" id="notes">
+        All figures reconcile to the settlement sheet totals (see README / Data Notes). Vehicle 293966's corrected
+        gross figure is used per the source data-quality note. Cash Balance, DSCR, Accounts Receivable, On-Time
+        Performance and Empty Miles % are not present in the settlement CSVs and are shown as placeholders.
+      </footer>
+
+    </div>
+  </div>
+</div>
+
+<script id="prepared-data" type="application/json">{"kpis": {"gross_revenue": 182685.41, "total_miles": 79665.0, "total_trips": 409, "active_vehicles": 38, "total_vehicles_touched": 39, "active_drivers": 36, "total_drivers_roster": 36, "fuel_cost_total": 48260.35, "fuel_receipt_total": 48016.69, "fuel_markup_total": 243.66, "total_gallons": 10939.1, "avg_fuel_price_per_gal": 4.41, "repair_cost_total": 617.15, "total_chargebacks": 48877.5, "net_settlement": 133807.91, "rev_per_mile": 2.29, "fuel_pct_of_revenue": 26.42, "repair_pct_of_revenue": 0.34, "net_margin_pct": 73.24, "avg_gross_per_vehicle": 4807.51, "avg_gross_per_driver": 5074.59, "period_start": "04/04/2026", "period_end": "04/10/2026"}, "daily": [{"date": "04/04/26", "gross": 32289.3, "miles": 14084.0, "trips": 76, "fuel": 6897.73, "repair": 79.67, "net": 25311.9}, {"date": "04/05/26", "gross": 3564.01, "miles": 1594.0, "trips": 5, "fuel": 859.56, "repair": 33.69, "net": 2670.76}, {"date": "04/06/26", "gross": 9273.1, "miles": 4070.0, "trips": 19, "fuel": 2423.2, "repair": 24.0, "net": 6825.9}, {"date": "04/07/26", "gross": 36412.29, "miles": 15882.0, "trips": 81, "fuel": 11795.71, "repair": 141.43, "net": 24475.15}, {"date": "04/08/26", "gross": 35786.67, "miles": 15567.0, "trips": 81, "fuel": 7995.44, "repair": 140.32, "net": 27650.91}, {"date": "04/09/26", "gross": 31103.48, "miles": 13525.0, "trips": 72, "fuel": 9874.64, "repair": 100.7, "net": 21128.14}, {"date": "04/10/26", "gross": 34256.56, "miles": 14943.0, "trips": 75, "fuel": 8414.07, "repair": 97.34, "net": 25745.15}], "lanes": {"top": [{"lane": "0432 -> 8155", "revenue": 8948.06}, {"lane": "8155 -> 0432", "revenue": 7913.03}, {"lane": "8282 -> 0428", "revenue": 7079.75}, {"lane": "0432 -> 8282", "revenue": 6353.53}, {"lane": "7434 -> 0432", "revenue": 6020.9}, {"lane": "0432 -> 7434", "revenue": 5418.81}], "other": 140951.33}, "chargebacks": {"fuel": 48260.35, "repair": 617.15, "total": 48877.5}, "fleet": {"active": 38, "nonrevenue": 1, "nonrevenue_ids": ["293984"], "total_touched": 39, "avg_miles_per_truck": 2096.4, "fleet_mpg": 7.28, "repairs_count": 57, "utilization_pct": 97.4}, "ops": {"cost_per_run": 119.5, "total_trips": 409, "net_margin_pct": 73.24, "utilization_pct": 97.4}, "insights": {"top_vehicle": {"id": "525853", "revenue": 7702.54}, "top_driver": {"name": "HARDESTY ,D'SHUN DALE ELLIOTT", "revenue": 7702.54}, "top_lane": {"lane": "0432 -> 8155", "revenue": 8948.06}, "half_delta_pct": 128.6, "fuel_price_per_gal": 4.41}, "health_score": 85.0, "health_label": "Good", "repair_breakdown": [{"description": "General Repair/Misc", "amount": 501.85, "count": 50}, {"description": "DEFRetail", "amount": 115.3, "count": 7}], "data_quality_notes": [{"vehicle": "293966", "field": "DAILY GROSS $ AMOUNT (VEHICLE TOTALS row)", "source_value": 1514.85, "corrected_value": 5393.3, "note": "Source cell doesn't equal $AMT_LINE + D&H for this vehicle; corrected value reconciles exactly to the sheet's own GROSS LINEHAUL ACTIVITY / TOTAL GROSS row ($182,685.41)."}]}</script>
+<script src="dashboard.js"></script>
+</body>
+</html>
